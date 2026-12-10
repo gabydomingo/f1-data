@@ -1,12 +1,14 @@
 name: F1 Data Engineering Pipeline
 
-# Este workflow NO ingesta. La fuente de timing de la F1 (livetiming.formula1.com)
-# devuelve 403 a las IPs de los runners de GitHub: está verificado en el log de
-# la corrida #25 y se puede volver a comprobar con src/diagnostico_fuente.py.
+# Este workflow NO ingesta. Desde el 15/10/2026 el archivo de timing de la F1
+# (livetiming.formula1.com) pide login de F1TV: sin token devuelve 401 a
+# cualquier IP (Fast-F1#978). Ademas los runners de GitHub reciben un 403 de
+# CloudFront antes de autenticar, incluso con token valido (Fast-F1#988).
 #
-# Por eso la ingesta corre en una máquina con IP de casa, que sí pasa, y sube el
-# silver al bucket. De ahí para arriba —entrenar, predecir, catálogo— no hace
-# falta la fuente: todo sale de S3, y eso sí vive acá.
+# Por eso la ingesta se corre a mano en una maquina local y sube el silver al
+# bucket. Hoy esta congelada: el lake tiene 2024 y 2025 completas y 11 carreras
+# de 2026. De ahi para arriba (entrenar, predecir, catalogo) no hace falta la
+# fuente: todo sale de S3, y eso si vive aca.
 #
 # El flujo local, antes de disparar esto:
 #     python src/ingesta_carreras.py
