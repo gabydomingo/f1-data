@@ -14,7 +14,8 @@ para el análisis agregado.
 
 ## Qué hace
 
-- **59 carreras** de las temporadas 2024, 2025 y 2026 (en curso), con la telemetría completa de cada piloto.
+- **59 carreras**: 2024 y 2025 completas y las primeras 11 de 2026, con la telemetría completa de cada
+  piloto. La ingesta está congelada desde octubre de 2026 (ver [La fuente se cerró](#la-fuente-se-cerró-a-mitad-de-temporada)).
 - **Reproducción de una vuelta** sincronizada entre cuatro paneles: gráfico de velocidad y acelerador,
   mapa de pista con las zonas de frenada, visor 3D del auto y lectura instantánea de nueve magnitudes.
 - **Modelo de degradación de neumáticos** entrenado sobre 58.000 vueltas, con la ventana de parada
@@ -62,7 +63,7 @@ pocos cientos de KB.
 archivo. Filtrar por piloto no cuesta nada: es resolver una ruta.
 
 **Sobrescritura dinámica de particiones.** Reprocesar Monza no borra el resto del data lake, lo que
-permite que el job semanal actualice una sola carrera.
+permite reprocesar una sola carrera sin tocar las demás.
 
 **Las fuerzas G se calculan, no se leen.** El timing oficial no publica acelerómetros. La aceleración
 lateral sale de cuánto gira el rumbo del auto por metro recorrido; la longitudinal, de la variación de
@@ -135,6 +136,22 @@ repite la última coordenada conocida mientras el auto recorre cien metros a 324
 detecta comparando cuánto se mueven las coordenadas contra cuánto avanzó el auto, y el dashboard
 avisa en lugar de dibujar un trazado falso.
 
+### La fuente se cerró a mitad de temporada
+
+El 15 de octubre de 2026 la F1 puso su archivo de timing detrás de un login de F1TV. Desde ese día
+`livetiming.formula1.com` devuelve 401 a cualquier request sin token
+([Fast-F1#978](https://github.com/theOehrly/Fast-F1/issues/978)). FastF1 no rompe: loguea un warning
+y devuelve la sesión vacía. Y los runners de GitHub Actions reciben además un 403 de CloudFront antes
+de autenticar, incluso con un token válido ([Fast-F1#988](https://github.com/theOehrly/Fast-F1/issues/988)).
+
+Lo encontré porque el pipeline venía dando verde todos los lunes sin traer una sola carrera: el
+script salía con código 0 aunque no hubiera ingestado nada. Ahora la ingesta cuenta lo que trajo y
+corta con error si fallaron todas, y el workflow verifica que el silver haya bajado antes de entrenar.
+
+Reactivarla cuesta una suscripción a F1TV, y las 9 carreras que faltan de 2026 no cambian ninguna
+conclusión del proyecto, así que decidí dejarlo congelado en 59. Si algún día vuelve, el camino es un
+ingestor nuevo sobre [OpenF1](https://openf1.org/), que es gratis.
+
 ---
 
 ## Dashboard de BI
@@ -166,7 +183,7 @@ realidad.
 | Frontend | Next.js (App Router), TypeScript, Tailwind |
 | Visualización | Recharts, SVG, React Three Fiber |
 | Lectura remota | hyparquet sobre Range Requests |
-| Automatización | GitHub Actions |
+| Automatización | GitHub Actions (entrenamiento y predicciones semanales) |
 | Deploy | Vercel |
 
 ---
@@ -197,7 +214,9 @@ f1-data/
 
 ## Cómo correrlo
 
-Hace falta Python 3.10+, Java 17 (para Spark), Node 20+ y una cuenta de AWS.
+Hace falta Python 3.12+, Java 17 (para Spark), Node 20+ y una cuenta de AWS. Para bajar carreras
+posteriores a octubre de 2026 también hace falta una cuenta de F1TV y FastF1 3.10+
+(`python -m fastf1 auth f1tv`).
 
 ```bash
 # Pipeline de datos
@@ -239,6 +258,8 @@ Conviene usar un usuario IAM con permiso de lectura únicamente sobre el bucket.
 ## Limitaciones conocidas
 
 - **La ventana de parada no modela el tráfico ni los safety cars.** Ver la sección de hallazgos.
+- **2026 llega hasta la carrera 11** (Hungría). El resto de la temporada quedó detrás del login de
+  F1TV; ver [La fuente se cerró](#la-fuente-se-cerró-a-mitad-de-temporada).
 - **El modelo de 2026 tiene un cuarto de los datos** que el de 2024-2025: su menor rendimiento (6,3%
   contra 16,7%) no permite concluir todavía que los autos nuevos degraden distinto.
 - **El dashboard web requiere pantalla de escritorio.** Muestra cuatro paneles simultáneos; en móvil
